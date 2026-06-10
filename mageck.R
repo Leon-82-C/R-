@@ -10,24 +10,26 @@ library(tidyr)
 library(pheatmap)
 
 {
-organism = "hsa"
+#organism = "hsa"
+#organism = "ssc" #PIG
 #organism = "ssc"
-#organism = "mmu"
+organism = "mmu"
 #organism = "csab"
 CtrlGene = "NonTargetingControlGuideFor"
 #CtrlGene = "NEGCTRL"
 #CtrlGene = "INTERGENIC"
-CtrlGene1 = "Non-Targeting Control"
+CtrlGene1 = "CTRL_gene"
 keytype = "symbol"
 scale_cutoff = 1
 top = 5
 limit = c(2, 100)
 width = 12
 height = 6
-library = '人全基因组敲除文库A.csv'     
-proj= "CRK25-294-33"
-dir = "CRK25-294-33"
-sample_prefixes <- c("CTRL","FS3")
+library = '小鼠全基因组敲除A库.csv'     
+proj= "CRK26-166-1"
+dir = "CRK26-166-1"
+sample_prefixes <- c("control_1","control_2","control_3","rm_1","rm_2","rm_3")
+#sample_prefixes <- c("CTRL1","CTRL2","CTRL3","CTRL4","CTRL5","FS6","FS7","FS8","FS9","FS10")
 incorporateDepmap = FALSE
 omitEssential = FALSE
 lineages = "All"
@@ -43,9 +45,9 @@ dir.create(file.path(outdir, "RRA"), showWarnings = FALSE)
 count <- read.csv(file3)
 
 # 获取所有 Ctrl 和 FS 的列名
-ctrl_cols <- grep("^CTRL", colnames(count), value = TRUE)
+ctrl_cols <- grep("^control", colnames(count), value = TRUE)
 #ctrl_cols <- grep("^neg", colnames(count), value = TRUE)
-fs_cols <- grep("^FS", colnames(count), value = TRUE)
+fs_cols <- grep("^rm", colnames(count), value = TRUE)
 #fs_cols <- grep("^neg", colnames(count), value = TRUE)
 
 # 过滤对照基因

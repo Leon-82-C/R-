@@ -65,4 +65,4 @@ plot_rank_scatter <- function(input_file,
   return(p2)
 }
 
-plot_rank_scatter("diff_result.csv",ctrl_prefix = "Non-Targeting Control")
+plot_rank_scatter("diff_result.csv",ctrl_prefix = "NonTargetingControlGuideFor")

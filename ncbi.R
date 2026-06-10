@@ -5,8 +5,9 @@ library(httr)
 library(jsonlite)
 library(xml2)
 library(openxlsx)
+setwd("E://work/biopython")
 
-gene.table<-read.csv("gene.csv", header = TRUE)
+gene.table<-read.csv("人膜蛋白基因list.csv", header = TRUE)
 ID_list<-character()
 # species_convert = data.frame(spe=C("Human","Mouse", "Rat", "Chinese Hamster", "Green Monkey","Pig","Dog","Goat","Zebrafish","Chicken"),
 #                              org=c("Human","Mouse", "Rat", ""))
@@ -75,4 +76,4 @@ for(i in 1:nrow(gene.table)){
   
   print(paste(i,gene.table[i,]$name))
 }
-gene.table<-write.csv(gene.table, "CRK25-134_需要跑方案.csv", row.names = FALSE)
+gene.table<-write.csv(gene.table, "CRK26-186-ID.csv", row.names = FALSE)
