@@ -6,11 +6,11 @@ library(stringr)
 
 # ================= 配置区域 =================
 # 1. 设置工作路径到包含所有测序样本文件夹的上一级目录
-workpath <- "G://项目/CRK26-057-FS" 
+workpath <- "E://CRK26-193-FS" 
 setwd(workpath)
 
 # 2. 设置需要固定的、要被截掉的文件夹前缀字段
-prefix_to_remove <- "CRK26-057-" 
+prefix_to_remove <- "CRK26-193-" 
 # ============================================
 
 current_dir <- getwd()

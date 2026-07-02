@@ -12,24 +12,24 @@ library(pheatmap)
 {
 #organism = "hsa"
 #organism = "ssc" #PIG
-#organism = "ssc"
 organism = "mmu"
 #organism = "csab"
 CtrlGene = "NonTargetingControlGuideFor"
-#CtrlGene = "NEGCTRL"
+CtrlGene1 = "Control"
 #CtrlGene = "INTERGENIC"
-CtrlGene1 = "CTRL_gene"
+#CtrlGene1 = "NC"
 keytype = "symbol"
 scale_cutoff = 1
 top = 5
 limit = c(2, 100)
 width = 12
 height = 6
-library = '小鼠全基因组敲除A库.csv'     
-proj= "CRK26-166-1"
-dir = "CRK26-166-1"
-sample_prefixes <- c("control_1","control_2","control_3","rm_1","rm_2","rm_3")
-#sample_prefixes <- c("CTRL1","CTRL2","CTRL3","CTRL4","CTRL5","FS6","FS7","FS8","FS9","FS10")
+library = '鼠激酶敲除文库-geckov204.csv'     
+proj= "CRK26-193-3"
+dir = "CRK26-193-3"
+#sample_prefixes <- c("X786_O_T0","X786_O_DMSO")
+sample_prefixes <- c("MOC2_low","MOC2_low_DNA","MOC2_high","MOC2_high_DNA")
+#sample_prefixes <- c("CTRL1","CTRL2","CTRL3","H1","H2","H3")
 incorporateDepmap = FALSE
 omitEssential = FALSE
 lineages = "All"
@@ -45,10 +45,12 @@ dir.create(file.path(outdir, "RRA"), showWarnings = FALSE)
 count <- read.csv(file3)
 
 # 获取所有 Ctrl 和 FS 的列名
-ctrl_cols <- grep("^control", colnames(count), value = TRUE)
-#ctrl_cols <- grep("^neg", colnames(count), value = TRUE)
-fs_cols <- grep("^rm", colnames(count), value = TRUE)
-#fs_cols <- grep("^neg", colnames(count), value = TRUE)
+ctrl_cols <- grep("^MOC2_low", colnames(count), value = TRUE)
+
+fs_cols <- grep("^MOC2_high", colnames(count), value = TRUE)
+#all <- grep("^HQJG", colnames(count), value = TRUE)
+#ctrl_cols <- setdiff(all, fs_cols)
+
 
 # 过滤对照基因
 filtered_data <- count %>%
@@ -230,17 +232,38 @@ gdata$RandomIndex = sample(1:nrow(gdata), nrow(gdata))
                  # x_cut = cutoff, y_cut = 0.05, model = "volcano", top = top,
                  # xlab="LFC", ylab = "-lg(FDR)",display_cut = TRUE)+scale_color_manual(values = c("#154f7f","#D01027","#202020"))
 
-color_map <- c("topright" = "#D01027",  
-               "topleft" = "#154f7f",    
-               "none" = "#202020")      
+color_map <- c("topright" = "#D01027",
+               "topleft" = "#154f7f",
+               "none" = "#202020",
+               "label_up" = "#D01027",
+               "label_dn" = "#154f7f")
 cutoff = c(-4,4)
 
 p1 <- ScatterView(gdata, x = "logFC", y = "LogFDR", label = "Symbol",
                   x_cut = cutoff, y_cut = 2, model = "volcano", top = 5, max.overlaps = Inf,
+                  toplabels = NULL,
                   xlab = "LFC", ylab = "-log10 (P)", display_cut = TRUE) +
   scale_color_manual(values = color_map)
   #coord_cartesian(xlim = c(-12, 12),ylim = c(0, 8))
 
+# 手动叠加带延长线的标注（红=上调, 蓝=下调）
+label_df <- gdata[gdata$id %in% c("PPARG", "SNAI2"), ]
+label_df$label_color <- ifelse(label_df$logFC > 0, "label_up", "label_dn")
+p1 <- p1 +
+  ggrepel::geom_text_repel(
+    data    = label_df,
+    aes(x = logFC, y = LogFDR, label = id, color = label_color),
+    size        = 4,
+    fontface    = "bold.italic",
+    segment.color = "black",
+    segment.size  = 0.6,
+    segment.alpha = 0.8,
+    min.segment.length = 0,   # 强制每个标签都画连接线
+    box.padding  = 0.4,
+    point.padding = 0.4,
+    max.overlaps = Inf,
+    force         = 5
+  )
 
 p1
 # VolcanoView(gdata, x = "logFC", y = "FDR", Label = "Symbol", mycolour =c("#D01027","#202020","#154f7f"), force = 0, width = 1, height = 1, x_cut = 4, y_cutoff = 0.25)
@@ -414,16 +437,35 @@ plot_all_sample_info_from_table(
 )
 
 # ==============================================================================
-
+# ==============================================================================
+# 读取 Count 数据
 count_data <- read.csv(file3) 
+count_data <- read.csv("CRK26-055-1.count.csv") 
+
+# 提取纯数字的 Count 列
 count_numeric <- count_data[, sapply(count_data, is.numeric)]
-cor_matrix <- cor(count_numeric, method = "pearson")
 
+# ------------------------------------------------------------------------------
+# 新增：数据归一化预处理 (CPM + Log2 转换)
+# 1. 计算每个样本的总数据量（测序深度）
+lib_sizes <- colSums(count_numeric)
 
+# 2. 转换为 CPM (Counts Per Million)，消除测序深度影响
+cpm_data <- sweep(count_numeric, 2, lib_sizes, FUN = "/") * 1e6
+
+# 3. 进行 Log2 转换，加入伪计数 1，压制高表达 sgRNA 的极端方差
+normalized_numeric <- log2(cpm_data + 1)
+# ------------------------------------------------------------------------------
+
+# 计算归一化后的皮尔森相关性
+cor_matrix <- cor(normalized_numeric, method = "pearson")
+
+# 设置热图颜色
 user_colors <- c("#ffdec4", "#d01027") 
 color_func <- colorRampPalette(user_colors)
 color_palette <- color_func(100)
 
+# 动态调整色阶
 off_diagonal_values <- cor_matrix[lower.tri(cor_matrix)]
 min_val <- min(off_diagonal_values, na.rm = TRUE)
 max_val <- 1.0 
@@ -434,23 +476,82 @@ if (min_val >= max_val) {
 
 color_breaks <- seq(min_val, max_val, length.out = 101)
 
+# 聚类并排序
 ph_temp <- pheatmap(cor_matrix, silent = TRUE)
 row_tree <- ph_temp$tree_row
 row_order <- ph_temp$tree_row$order
 matrix_cols_ordered <- cor_matrix[, row_order]
 
-p1<-pheatmap(matrix_cols_ordered,
-             color = color_palette,
-             breaks = color_breaks, 
-             cluster_rows = row_tree,      
-             cluster_cols = FALSE,         
-             legend = TRUE,                
-             display_numbers = TRUE,
-             fontsize_number = 8)
+# 绘制并保存热图
+p1 <- pheatmap(matrix_cols_ordered,
+               color = color_palette,
+               breaks = color_breaks, 
+               cluster_rows = row_tree,      
+               cluster_cols = FALSE,         
+               legend = TRUE,                
+               display_numbers = TRUE,
+               fontsize_number = 8)
 
-write.csv(cor_matrix, file.path(outdir,('correlation.csv')))
-ggsave(file.path(outdir, "correlation.png"),p1)
+# 保存归一化后的相关性矩阵和热图
+write.csv(cor_matrix, file.path(outdir, 'correlation.csv'))
+ggsave(file.path(outdir, "correlation.png"), p1, width = 6, height = 5)
 
+# ==============================================================================
+# 追加步骤 1 & 2：处理基因 Rank 并将 file1 和 file2 转换为标准 CSV 格式
+# ==============================================================================
+
+# 1. 处理 file1 (gene_summary.txt)
+if (file.exists(file1)) {
+  # 必须指定 check.names = FALSE，否则 "neg|rank" 会被自动转换为 "neg.rank"
+  df_gene <- read.delim(file1, sep = "\t", check.names = FALSE)
+  
+  if ("neg|rank" %in% colnames(df_gene) && "pos|rank" %in% colnames(df_gene)) {
+    
+    # 识别以 CtrlGene 或 CtrlGene1 开头的对照基因行
+    is_ctrl <- startsWith(as.character(df_gene$id), CtrlGene) | 
+      startsWith(as.character(df_gene$id), CtrlGene1)
+    
+    # 【处理 neg|rank】 检查前 10 名中是否有对照基因
+    neg_top10_ctrl <- which(is_ctrl & df_gene[["neg|rank"]] <= 10)
+    if (length(neg_top10_ctrl) > 0) {
+      # 赋予一个远大于当前最大 Rank 的伪值，使其在重排时垫底
+      df_gene[["neg|rank"]][neg_top10_ctrl] <- df_gene[["neg|rank"]][neg_top10_ctrl] + max(df_gene[["neg|rank"]], na.rm = TRUE) + 10000
+      # 重新计算连续的整数 Rank
+      df_gene[["neg|rank"]] <- rank(df_gene[["neg|rank"]], ties.method = "first")
+    }
+    
+    # 【处理 pos|rank】 检查前 10 名中是否有对照基因
+    pos_top10_ctrl <- which(is_ctrl & df_gene[["pos|rank"]] <= 10)
+    if (length(pos_top10_ctrl) > 0) {
+      # 同理，赋予一个极大伪值使其垫底
+      df_gene[["pos|rank"]][pos_top10_ctrl] <- df_gene[["pos|rank"]][pos_top10_ctrl] + max(df_gene[["pos|rank"]], na.rm = TRUE) + 10000
+      # 重新计算连续的整数 Rank
+      df_gene[["pos|rank"]] <- rank(df_gene[["pos|rank"]], ties.method = "first")
+    }
+    
+    # 最终确保 file1 以 neg|rank 升序排列
+    df_gene <- df_gene[order(df_gene[["neg|rank"]]), ]
+  }
+  
+  # 保存为逗号分隔的 CSV 文件
+  out_gene_csv <- file.path(outdir, paste0(proj, '.gene_summary.csv'))
+  write.csv(df_gene, out_gene_csv, row.names = FALSE)
+  message("file1 处理完成，已保存至: ", out_gene_csv)
+} else {
+  warning("未找到 file1 文件，请检查路径。")
+}
+
+# 2. 处理 file2 (sgrna_summary.txt)
+if (file.exists(file2)) {
+  df_sgrna <- read.delim(file2, sep = "\t", check.names = FALSE)
+  
+  # 保存为逗号分隔的 CSV 文件
+  out_sgrna_csv <- file.path(outdir, paste0(proj, '.sgrna_summary.csv'))
+  write.csv(df_sgrna, out_sgrna_csv, row.names = FALSE)
+  message("file2 转换完成，已保存至: ", out_sgrna_csv)
+} else {
+  warning("未找到 file2 文件，请检查路径。")
+}
 
 
 
