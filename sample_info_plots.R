@@ -4,13 +4,13 @@ library(reshape2)
 # ==============================================================================
 # 1. sgRNA匹配率图 (Mapped sgRNA Ratio)
 # ==============================================================================
-plot_mapped_sgRNA <- function(df, output_file = "mapped_sgRNA.png", width = 10, height = 6) {
+plot_mapped_sgRNA <- function(df, output_file = "mapped_sgRNA.svg", width = 10, height = 6) {
   # 转换为长格式以便堆叠绘图
   df_melted <- melt(df, id.vars = "Sample", variable.name = "Type", value.name = "Count")
   
   # 【核心修改点：将 Type 设为 factor，并指定层级】
   # ggplot2 会按照 levels 的顺序从底向上堆叠。Mapped 排第一（最底层），Unmapped 排第二（最上层）
-  df_melted$Type <- factor(df_melted$Type, levels = c("Mapped", "Unmapped"))
+  df_melted$Type <- factor(df_melted$Type, levels = c("Unmapped", "Mapped"))
   
   # 计算百分比
   df_melted$Percentage <- NA
@@ -48,7 +48,7 @@ plot_mapped_sgRNA <- function(df, output_file = "mapped_sgRNA.png", width = 10, 
 # ==============================================================================
 # 2. Gini系数图 (Gini Coefficient)
 # ==============================================================================
-plot_gini_ratio <- function(df, output_file = "gini_ratio.png", width = 8, height = 6) {
+plot_gini_ratio <- function(df, output_file = "gini_ratio.svg", width = 8, height = 6) {
   p <- ggplot(df, aes(x = Sample, y = Gini, fill = Gini)) +
     geom_bar(stat = "identity", width = 0.6) +
     # 【修改点：改为浅蓝到深蓝的渐变，显得更专业客观】
@@ -71,7 +71,7 @@ plot_gini_ratio <- function(df, output_file = "gini_ratio.png", width = 8, heigh
 # ==============================================================================
 # 3. sgRNA丢失比例图 (Missed sgRNA Ratio)
 # ==============================================================================
-plot_missed_sgRNA <- function(df, output_file = "missed_sgRNA.png", width = 8, height = 6) {
+plot_missed_sgRNA <- function(df, output_file = "missed_sgRNA.svg", width = 8, height = 6) {
   p <- ggplot(df, aes(x = Sample, y = Missed, fill = Missed)) +
     geom_bar(stat = "identity", width = 0.6) +
     # 【修改点：改为香槟橙到深暗红的渐变，作为警告色更优雅】
@@ -132,13 +132,13 @@ plot_all_sample_info_from_table <- function(countsummary_file, output_dir = ".")
   
   # 依次绘制并保存三张图
   cat("Plotting sgRNA matching rate...\n")
-  plot_mapped_sgRNA(mapped_df, output_file = file.path(output_dir, "mapped_sgRNA.png"))
+  plot_mapped_sgRNA(mapped_df, output_file = file.path(output_dir, "mapped_sgRNA.svg"))
   
   cat("Plotting Gini coefficient...\n")
-  plot_gini_ratio(gini_df, output_file = file.path(output_dir, "gini_ratio.png"))
+  plot_gini_ratio(gini_df, output_file = file.path(output_dir, "gini_ratio.svg"))
   
   cat("Plotting sgRNA dropout rate...\n")
-  plot_missed_sgRNA(missed_df, output_file = file.path(output_dir, "missed_sgRNA.png"))
+  plot_missed_sgRNA(missed_df, output_file = file.path(output_dir, "missed_sgRNA.svg"))
   
   cat("All plots generated successfully in: ", output_dir, "\n")
 }

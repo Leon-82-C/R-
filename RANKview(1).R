@@ -9,7 +9,11 @@ library(MAGeCKFlute)
 library(RColorBrewer)
 
 RankView_rra <- function(gdata, rank, genes_to_plot = "", outdir) {
-  
+  if (is.null(gdata) || nrow(gdata) == 0) {
+    warning("RankView_rra(", rank, "): gdata 为空，跳过绘图")
+    return(FALSE)
+  }
+
   # 1. 预先处理数据，以便后续提取 Top 10 基因
   if (rank == "positive") {
     data <- data.frame(gene = gdata$id, rra_score = gdata$poscore, log2fc = gdata$logFC)
@@ -21,28 +25,39 @@ RankView_rra <- function(gdata, rank, genes_to_plot = "", outdir) {
   
   # 2. 解析基因列表：如果留空，则自动获取排名前 10 的基因
   if (is.null(genes_to_plot) || genes_to_plot == "") {
-    gene_list <- data_sorted$gene[1:10]  # 提取 Top 10 基因名
+    gene_list <- data_sorted$gene[seq_len(min(10L, nrow(data_sorted)))]
   } else {
     gene_list <- strsplit(genes_to_plot, ",")[[1]]
   }
   
-  color_palette <- brewer.pal(10, "Set3")
-  
-  # 3. 绘制 ScatterView
+  # 3. 绘制 ScatterView（单方向无数据时跳过，避免 0 行 data.frame 报错）
   if (rank == "positive") {
-    p3 <- ScatterView(gdata[gdata$logFC > 0, ], x = "RandomIndex", y = "logFC",
-                      label = "Symbol", auto_cut_y = TRUE, groups = "top", 
-                      toplabels = gene_list, max.overlaps = Inf)
-    ggsave(file.path(outdir, "RRA/ScatterView_positive.png"), p3, width = 5, height = 4)
+    scatter_data <- gdata[!is.na(gdata$logFC) & gdata$logFC > 0, , drop = FALSE]
+    scatter_group <- "top"
+    scatter_file <- file.path(outdir, "RRA/ScatterView_positive.svg")
   } else {
-    p4 <- ScatterView(gdata[gdata$logFC < 0, ], x = "RandomIndex", y = "logFC",
-                      label = "Symbol", auto_cut_y = TRUE, groups = "bottom", 
-                      toplabels = gene_list, max.overlaps = Inf)
-    ggsave(file.path(outdir, "RRA/ScatterView_negative.png"), p4, width = 5, height = 4)
+    scatter_data <- gdata[!is.na(gdata$logFC) & gdata$logFC < 0, , drop = FALSE]
+    scatter_group <- "bottom"
+    scatter_file <- file.path(outdir, "RRA/ScatterView_negative.svg")
+  }
+
+  if (nrow(scatter_data) == 0) {
+    warning("RankView_rra(", rank, "): 该方向无基因数据，跳过 ", basename(scatter_file))
+  } else {
+    tryCatch({
+      p_sc <- ScatterView(scatter_data, x = "RandomIndex", y = "logFC",
+                          label = "Symbol", auto_cut_y = nrow(scatter_data) >= 2,
+                          groups = scatter_group, toplabels = gene_list,
+                          max.overlaps = Inf)
+      ggsave(scatter_file, p_sc, width = 5, height = 4)
+    }, error = function(e) {
+      warning("RankView_rra(", rank, "): ScatterView 绘图失败，已跳过：", e$message)
+    })
   }
   
   # 4. 准备 ggplot (RankView) 的高亮数据
-  highlight_data <- data_sorted %>% filter(gene %in% gene_list)
+  highlight_data <- data_sorted %>% dplyr::filter(gene %in% gene_list)
+  color_palette <- colorRampPalette(brewer.pal(10, "Set3"))(max(10L, nrow(highlight_data)))
   
   # 5. 绘制 RankView
   p <- ggplot() +
@@ -77,9 +92,9 @@ RankView_rra <- function(gdata, rank, genes_to_plot = "", outdir) {
     )
   
   if (rank == "positive") {
-    ggsave(file.path(outdir, "RRA/RankView_positive.png"), p, units = "in", width = 6, height = 4)
+    ggsave(file.path(outdir, "RRA/RankView_positive.svg"), p, units = "in", width = 6, height = 4)
   } else{
-    ggsave(file.path(outdir, "RRA/RankView_negative.png"), p, units = "in", width = 6, height = 4)
+    ggsave(file.path(outdir, "RRA/RankView_negative.svg"), p, units = "in", width = 6, height = 4)
   }
   
   return(TRUE)
@@ -92,6 +107,10 @@ sgRNAView <- function(gdata,
                       outdir = "",
                       binwidth = 0.8,
                       interval = 0.2) {
+  if (is.null(gdata) || nrow(gdata) == 0 || is.null(sdata) || nrow(sdata) == 0) {
+    warning("sgRNAView(", rank, "): 输入数据为空，跳过绘图")
+    return(FALSE)
+  }
   
   # 1. 基因列表处理
   if (!is.null(genes_to_plot) && genes_to_plot != "") {
@@ -112,7 +131,7 @@ sgRNAView <- function(gdata,
     }
     data$Rank <- rank(data$rra_score, ties.method = "first")
     data_sorted <- data[order(data$Rank),]
-    highlight_data <- data_sorted[1:10,]
+    highlight_data <- data_sorted[seq_len(min(10L, nrow(data_sorted))), , drop = FALSE]
     selected_genes <- highlight_data$gene
   } else {
     genes_exist <- gene_list[gene_list %in% df$Gene]
@@ -130,8 +149,8 @@ sgRNAView <- function(gdata,
   
   # 4. 准备 ggplot 数据
   plot_data <- df %>%
-    filter(Gene %in% selected_genes) %>%
-    mutate(
+    dplyr::filter(Gene %in% selected_genes) %>%
+    dplyr::mutate(
       Gene = factor(Gene, levels = gene_order),
       color_group = ifelse(LFC > 0, "pos", "neg"),
       gene_index = as.numeric(Gene),
@@ -147,6 +166,9 @@ sgRNAView <- function(gdata,
   x_max <- max(plot_data$LFC, na.rm = TRUE)
   x_min <- min(plot_data$LFC, na.rm = TRUE)
   x_padding <- (x_max - x_min) * 0.05
+  if (!is.finite(x_padding) || x_padding == 0) {
+    x_padding <- 0.5
+  }
   plot_xlim <- c(x_min - x_padding, x_max + x_padding)
   
   background_rects <- data.frame(
@@ -187,9 +209,9 @@ sgRNAView <- function(gdata,
   
   # 保存图片
   if (rank == "positive") {
-    ggsave(file.path(outdir, "RRA/sgRNAView_positive.png"), p, units = "in", width = 6.5, height = 5)
+    ggsave(file.path(outdir, "RRA/sgRNAView_positive.svg"), p, units = "in", width = 6.5, height = 5)
   } else {
-    ggsave(file.path(outdir, "RRA/sgRNAView_negative.png"), p, units = "in", width = 6.5, height = 5)
+    ggsave(file.path(outdir, "RRA/sgRNAView_negative.svg"), p, units = "in", width = 6.5, height = 5)
   }
   
   return(TRUE)

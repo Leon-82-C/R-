@@ -209,7 +209,7 @@ VolcanoView <- function(gdata, outdir){
                     x_cut = cutoff, y_cut = 2, model = "volcano", top = 5, max.overlaps = 100,
                     xlab = "LFC", ylab = "-lg(P)", display_cut = TRUE) +
                     scale_color_manual(values = color_map)
-  ggsave(file.path(outdir, "RRA/VolcanoView_RRA.png"), p1,
+  ggsave(file.path(outdir, "RRA/VolcanoView_RRA.svg"), p1,
          units = "in", width = 8, height = 5)
   ggsave(file.path(outdir, "RRA/VolcanoView_RRA.pdf"), p1,
          units = "in", width = 8, height = 5)
@@ -222,7 +222,7 @@ VolcanoView <- function(gdata, outdir){
                     x_cut = 2, y_cut = 2, model = "volcano", top = 5, max.overlaps = 100,
                     xlab = "LFC", ylab = "-lg(P)", display_cut = TRUE) +
     scale_color_manual(values = color_map)
-  ggsave(file.path(outdir, "RRA/VolcanoView_positive.png"), p2,
+  ggsave(file.path(outdir, "RRA/VolcanoView_positive.svg"), p2,
          units = "in", width = 8, height = 5)
   ggsave(file.path(outdir, "RRA/VolcanoView_positive.pdf"), p2,
          units = "in", width = 8, height = 5)
@@ -236,7 +236,7 @@ VolcanoView <- function(gdata, outdir){
                     x_cut = -2, y_cut = 2, model = "volcano", top = 5, max.overlaps = 100,
                     xlab = "LFC", ylab = "-lg(P)", display_cut = TRUE) +
     scale_color_manual(values = color_map)
-  ggsave(file.path(outdir, "RRA/VolcanoView_negative.png"), p3,
+  ggsave(file.path(outdir, "RRA/VolcanoView_negative.svg"), p3,
          units = "in", width = 8, height = 5)
   ggsave(file.path(outdir, "RRA/VolcanoView_negative.pdf"), p3,
          units = "in", width = 8, height = 5)

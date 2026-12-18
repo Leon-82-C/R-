@@ -1,7 +1,14 @@
 library(AnnotationHub)
 
+proxy <- "http://127.0.0.1:12450"   # 根据实际情况替换
+AnnotationHub::setAnnotationHubOption("PROXY", proxy)
+
 hub <- AnnotationHub()
 query_results <- query(hub, pattern = c("Sus scrofa", "OrgDb"))
+
+#Capra hircus
+#Mus musculus
+#Sus scrofa
 
 print(query_results)
 
@@ -81,7 +88,7 @@ ego_bp <- gseGO   (gene          = geneList,
                    keyType       = 'ENTREZID',     # 基因ID类型
                    ont           = "BP",           
                    pAdjustMethod = "BH",           # p值校正方法
-                   pvalueCutoff  = 0.5,           # p值阈值
+                   pvalueCutoff  = 1,           # p值阈值
                    )
                    
 gobpRes = ego_bp@result
@@ -94,7 +101,7 @@ ego_mf <- gseGO   (gene          = geneList,
                    keyType       = 'ENTREZID',
                    ont           = "MF",          
                    pAdjustMethod = "BH",
-                   pvalueCutoff  = 0.5)
+                   pvalueCutoff  = 1)
 gomfRes = ego_mf@result
 colnames(gomfRes)[3]<-'Count'
 write.csv(gomfRes, file.path(outdir, "RRA/GO_mf.csv"),row.names = FALSE)
@@ -105,7 +112,7 @@ ego_cc <- gseGO   (gene          = geneList,
                    keyType       = 'ENTREZID',
                    ont           = "CC",           
                    pAdjustMethod = "BH",
-                   pvalueCutoff  = 0.5)
+                   pvalueCutoff  = 1)
 
 goccRes = ego_cc@result
 colnames(goccRes)[3]<-'Count'
@@ -113,25 +120,4 @@ write.csv(goccRes, file.path(outdir, "RRA/GO_cc.csv"),row.names = FALSE)
 
 GOview(gobpRes[which(gobpRes$Count!=0),], goccRes[which(goccRes$Count!=0),], gomfRes[which(gomfRes$Count!=0),], file.path(outdir, "RRA/GO.png"))
 
-# 1. 读入你下载的 CSV 文件
-# 网页导出的通常自带表头，且逗号分隔
-df <- read.csv("mart_export.csv", stringsAsFactors = FALSE)
 
-# 2. 重命名列名（因为默认的列名含有空格，读入R后会变成一堆丑陋的点）
-# 强制将第一列命名为 ENSEMBL，第二列命名为 ENTREZID
-colnames(df) <- c("ENSEMBL", "ENTREZID")
-
-# 3. 数据清洗 (非常关键)
-# 网页版导出的数据通常包含一些没有对应 Entrez ID 的空行，以及重复的转录本行
-# 3.1 去除没有匹配到 Entrez ID 的行 (NA 或者是空字符串)
-df_clean <- df[!is.na(df$ENTREZID) & df$ENTREZID != "", ]
-
-# 3.2 去除重复的 Ensembl ID (复刻 mapIds 里 multiVals = 'first' 的效果)
-df_clean <- df_clean[!duplicated(df_clean$ENSEMBL), ]
-
-# 4. 构造目标格式：带名字的字符向量 (Named Vector)
-# 将 ENTREZID 设为向量的值，ENSEMBL 设为它的名字
-gene_entrez_ids <- setNames(as.character(df_clean$ENTREZID), df_clean$ENSEMBL)
-
-# 5. 检查结果
-head(gene_entrez_ids)

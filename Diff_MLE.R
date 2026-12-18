@@ -40,7 +40,7 @@ process_gene_diff <- function(input_file, group1_col, group2_col, output_prefix 
     mutate(Rank = row_number()) %>%
     
     # 步骤 d: 选择并按最终顺序排列各列
-    select(all_of(gene_col), all_of(group1_col), all_of(group2_col), Diff, Rank)
+    dplyr::select(all_of(gene_col), all_of(group1_col), all_of(group2_col), Diff, Rank)
   
   # 保存带有【全局排名】的完整差异文件
   global_filename <- paste0(output_prefix, ".csv")
@@ -73,4 +73,4 @@ process_gene_diff <- function(input_file, group1_col, group2_col, output_prefix 
   message(paste("已保存正值子集:", pos_filename))
 }
 
-process_gene_diff("CRK25-258-MLE.gene_summary.csv","I7.beta","N7.beta")
+process_gene_diff("CRK26-220-1.gene_summary.csv","X118RT6.15_FS.beta","X118con6.9_ctrl.beta")
